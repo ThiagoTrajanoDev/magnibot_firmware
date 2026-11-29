@@ -175,7 +175,7 @@ int main(void) {
     assert(!bench_servo_named_reference(8, -1, &reference));
     assert(!bench_servo_named_reference(8, 181, &reference));
     static const int joints[] = {9, 8, 17, 16};
-    static const unsigned expected[] = {2500, 2056, 1222, 1811};
+    static const unsigned expected[] = {2056, 2056, 1222, 1811};
     for (unsigned i = 0; i < 4; ++i)
         assert(bench_servo_set(&s, joints[i], 90) == BENCH_SERVO_OK);
     assert(bench_servo_prepare_scan(&s));
@@ -242,7 +242,7 @@ int main(void) {
 
     make(&s, &m);
     for (unsigned i = 0; i < 4; ++i) {
-        const int pose[] = {180, 140, 65, 118};
+        const int pose[] = {140, 140, 65, 118};
         assert(bench_servo_named_reference(joints[i], pose[i], &reference));
         assert(bench_servo_set(&s, joints[i], reference) == BENCH_SERVO_OK);
     }
@@ -252,7 +252,7 @@ int main(void) {
     /* Short wrist motion exercises a profile with acceleration and deceleration only. */
     make(&s, &m);
     for (unsigned i = 0; i < 4; ++i) {
-        const int pose[] = {180, 139, 65, 118};
+        const int pose[] = {140, 139, 65, 118};
         assert(bench_servo_named_reference(joints[i], pose[i], &reference));
         assert(bench_servo_set(&s, joints[i], reference) == BENCH_SERVO_OK);
     }

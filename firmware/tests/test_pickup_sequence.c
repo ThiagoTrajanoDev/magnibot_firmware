@@ -122,7 +122,7 @@ int main(void) {
         fixture(); approach(); tick(20,bad[i]);
         assert(pickup.phase==PICKUP_FAILED && pickup.fault==PICKUP_SENSOR);
         assert(servos.latched && base.latched && !base.moving && joint_stops==0);
-        assert(fabsf(angle(SERVO_GARRA_GPIO)-180)<.001f);
+        assert(fabsf(angle(SERVO_GARRA_GPIO)-140)<.001f);
         before=writes; tick(20,IO_OK);
         assert(writes==before && !pickup_sequence_reset(&pickup));
         bench_servo_stop(&servos); assert(joint_stops==1); /* Explicit emergency overrides hold. */
@@ -144,7 +144,7 @@ int main(void) {
 
     fixture(); approach();
     for (unsigned i=0;i<20000 && pickup.phase!=PICKUP_FAILED;++i) tick(100,IO_OK);
-    assert(pickup.fault==PICKUP_LIMIT && fabsf(angle(SERVO_GARRA_GPIO)-180)<.001f);
+    assert(pickup.fault==PICKUP_LIMIT && fabsf(angle(SERVO_GARRA_GPIO)-140)<.001f);
     fixture(); approach(); pickup.plan.phase_timeout_ms=1000;
     tick(100,IO_OK); assert(pickup.fault==PICKUP_TIMEOUT);
     fixture(); approach(); sensor_sample_t s=sample(100);

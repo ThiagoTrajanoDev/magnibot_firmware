@@ -195,7 +195,7 @@ def main():
 
 def command_console(link):
     print("MagniBot. Digite nome ângulo ou um comando MB1. Ctrl+D sai.")
-    print("varredura: punho_flex 140 -> cotovelo 65 -> ombro 118; reajuste final do punho 140 e garra 180.")
+    print("varredura: punho_flex 140 -> cotovelo 65 -> ombro 118; reajuste final do punho 140 e garra 140.")
     print("IDLE: ombro 145, cotovelo 55, punho_rot 63, punho_flex 81, garra 45.")
     while True:
         link.poll()

@@ -133,7 +133,7 @@ bench_servo_result_t bench_servo_set(bench_servo_t *servos, int gpio, float degr
 }
 
 static const bench_servo_pose_joint_t scan_pose[] = {
-    {SERVO_GARRA_GPIO, 180, 250, 375},
+    {SERVO_GARRA_GPIO, 140, 250, 375},
     {SERVO_PUNHO_FLEX_GPIO, 140, 262.5f, 406.25f},
     {SERVO_COTOVELO_GPIO, 65, 112.5f, 187.5f},
     {SERVO_OMBRO_GPIO, 118, 150, 200},
