@@ -31,7 +31,13 @@
   "clangd.arguments": [
     "--background-index",
     "--query-driver=**",
-    "--compile-commands-dir=/home/thiago/Projetos/magnibot_firmware/build"
+    "--compile-commands-dir=/home/thiago/Projetos/magnibot_firmware/firmware/build/bench"
   ],
-  "idf.flashType": "UART"
+  "idf.flashType": "UART",
+  "idf.buildPath": "${workspaceFolder}/build/bench",
+  "idf.sdkconfigFilePath": "${workspaceFolder}/build/bench/sdkconfig",
+  "idf.sdkconfigDefaults": [
+    "sdkconfig.defaults",
+    "sdkconfig.defaults.bench"
+  ]
 }

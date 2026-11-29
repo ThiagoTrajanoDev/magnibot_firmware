@@ -7,6 +7,17 @@
   },
   "configurePresets": [
     {
+      "name": "bench",
+      "displayName": "Bench (ESP32-S3)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/bench",
+      "cacheVariables": {
+        "IDF_TARGET": "esp32s3",
+        "SDKCONFIG": "${sourceDir}/build/bench/sdkconfig",
+        "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.defaults.bench"
+      }
+    },
+    {
       "name": "default",
       "displayName": "Default (development)",
       "description": "Development configuration",
