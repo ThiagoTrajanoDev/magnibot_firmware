@@ -60,6 +60,8 @@ bool bench_servo_move_pose(bench_servo_t *servos, const bench_servo_pose_joint_t
 bool bench_servo_named_angle(const bench_servo_t *servos, int gpio, float *degrees);
 /* Cancel the current trajectory at its last command, retaining PWM and accepting later targets. */
 bool bench_servo_pause(bench_servo_t *servos);
+/* True when all commanded references have reached their targets; no position feedback. */
+bool bench_servo_joints_settled(const bench_servo_t *servos);
 
 /* NULL driver = disabled: every command is refused. Refuses a second init and bad config. */
 bool bench_servo_init(bench_servo_t *servos, const bench_servo_driver_t *driver,

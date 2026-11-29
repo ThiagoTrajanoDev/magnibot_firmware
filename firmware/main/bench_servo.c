@@ -289,6 +289,14 @@ bool bench_servo_pause(bench_servo_t *servos) {
     return true;
 }
 
+bool bench_servo_joints_settled(const bench_servo_t *servos) {
+    if (!bench_servo_enabled(servos) || servos->latched || servos->scan_pose_active || !servos->used)
+        return false;
+    for (unsigned i = 0; i < servos->used; ++i)
+        if (servos->channels[i].current != servos->channels[i].target) return false;
+    return true;
+}
+
 bool bench_servo_prepare_scan(bench_servo_t *servos) {
     bool accepted = prepare_pose(servos, scan_pose, sizeof(scan_pose) / sizeof(scan_pose[0]), true, true);
     if (accepted) ++servos->scan_request_id;

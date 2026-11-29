@@ -9,12 +9,13 @@ static base_scan_t base;
 static pickup_sequence_t pickup;
 static int64_t now;
 static unsigned writes, joint_stops, base_pulse;
+static unsigned joint_pulse[BENCH_SERVO_MAX_CHANNELS];
 static bool fail_joint;
 static hardware_result_t attach(void *c, int gpio, unsigned index) {
     (void)c; (void)gpio; (void)index; return IO_OK;
 }
 static hardware_result_t write_joint(void *c, unsigned index, unsigned value) {
-    (void)c; (void)index; (void)value; ++writes; return fail_joint ? IO_FAULT : IO_OK;
+    (void)c; joint_pulse[index]=value; ++writes; return fail_joint ? IO_FAULT : IO_OK;
 }
 static hardware_result_t stop_joints(void *c) { (void)c; ++joint_stops; return IO_OK; }
 static hardware_result_t write_base(void *c, unsigned value) { (void)c; base_pulse=value; return IO_OK; }
@@ -89,12 +90,18 @@ int main(void) {
     tick(61,IO_OK); assert(pickup.close_samples==0);
     tick(60,IO_OK); tick(60,IO_OK); assert(pickup.phase==PICKUP_VERIFY);
     tick(60,IO_OK); assert(pickup.phase==PICKUP_CLOSE);
+    assert(!servos.scan_pose_active && !bench_servo_joints_settled(&servos));
+    for (unsigned i=0;i<30;++i) tick(NAN,IO_DISABLED);
+    assert(pickup.phase==PICKUP_CLOSE && angle(SERVO_GARRA_GPIO)>0);
+    assert(!bench_servo_joints_settled(&servos));
     bool saw_lift=false, saw_home=false, saw_open=false;
     for (unsigned i=0;i<20000 && pickup.phase!=PICKUP_DONE;++i) {
         tick(NAN,IO_DISABLED); /* Occluded ToF after closure does not release the object. */
         assert(pickup.phase!=PICKUP_FAILED);
         if (pickup.phase==PICKUP_LIFT) {
             saw_lift=true; assert(fabsf(angle(SERVO_GARRA_GPIO))<.001f && !base.moving);
+            for (unsigned channel=0;channel<servos.used;++channel)
+                if (servos.channels[channel].gpio==SERVO_GARRA_GPIO) assert(joint_pulse[channel]==500);
         }
         if (pickup.phase==PICKUP_HOME) {
             saw_home=true;

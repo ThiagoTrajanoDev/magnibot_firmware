@@ -28,6 +28,14 @@ static bool move_joint(pickup_sequence_t *p, int gpio, float angle, float speed,
     return false;
 }
 
+static bool close_gripper(pickup_sequence_t *p) {
+    float reference;
+    if (bench_servo_named_reference(SERVO_GARRA_GPIO, 0, &reference) &&
+        bench_servo_set(p->servos, SERVO_GARRA_GPIO, reference) == BENCH_SERVO_OK) return true;
+    abort_pickup(p, PICKUP_DRIVER);
+    return false;
+}
+
 bool pickup_sequence_init(pickup_sequence_t *p, bench_servo_t *servos,
                           base_scan_t *base, const pickup_plan_t *plan) {
     if (!p || !servos || !base) return false;
@@ -58,10 +66,8 @@ bool pickup_sequence_reset(pickup_sequence_t *p) {
 bool pickup_sequence_start(pickup_sequence_t *p, int64_t now) {
     if (!p || p->phase != PICKUP_READY || !p->base->at_object || !p->base->found ||
         p->base->moving || p->base->fault || p->base->latched || p->servos->latched ||
-        p->servos->scan_pose_active || now < 0 || now < p->base->last_ms ||
+        !bench_servo_joints_settled(p->servos) || now < 0 || now < p->base->last_ms ||
         now > INT64_MAX - 120000) return false;
-    for (unsigned i=0;i<p->servos->used;++i)
-        if (p->servos->channels[i].current != p->servos->channels[i].target) return false;
     float shoulder, elbow, commanded;
     if (!bench_servo_named_angle(p->servos, SERVO_OMBRO_GPIO, &shoulder) ||
         !bench_servo_named_angle(p->servos, SERVO_COTOVELO_GPIO, &elbow) ||
@@ -125,10 +131,10 @@ void pickup_sequence_poll(pickup_sequence_t *p, int64_t now,
         if (distance->timestamp_ms <= p->last_sample_ms) return;
         p->last_sample_ms = distance->timestamp_ms;
         p->close_samples = distance->value <= PICKUP_TARGET_MM ? p->close_samples + 1 : 0;
-        if (p->close_samples >= 3 && move_joint(p, SERVO_GARRA_GPIO, 0, 250, 375)) enter(p, PICKUP_CLOSE, now);
+        if (p->close_samples >= 3 && close_gripper(p)) enter(p, PICKUP_CLOSE, now);
     } else if (p->phase == PICKUP_HOME) {
         if (p->base->home && move_joint(p, SERVO_GARRA_GPIO, 70, 250, 375)) enter(p, PICKUP_OPEN, now);
-    } else if (!p->servos->scan_pose_active) {
+    } else if (bench_servo_joints_settled(p->servos)) {
         if (p->settled_ms < 0) p->settled_ms = now;
         if (now - p->settled_ms < 250) return;
         if (p->phase == PICKUP_CLOSE) {
