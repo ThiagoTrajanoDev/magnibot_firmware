@@ -190,7 +190,7 @@ void app_main(void) {
 #if CONFIG_MAGNIBOT_PICKUP
     const pickup_plan_t calibrated_pickup = {
         .shoulder_floor_deg = 90, .elbow_limit_deg = 0, .wrist_flex_deg = 81,
-        .lift_delta_deg = 20, .approach_us_per_s = 33, .approach_us_per_s2 = 60,
+        .lift_delta_deg = 20, .approach_us_per_s = 39.6f, .approach_us_per_s2 = 60,
         .phase_timeout_ms = 60000, .sensor_max_age_ms = 200
     };
     pickup_plan = &calibrated_pickup;

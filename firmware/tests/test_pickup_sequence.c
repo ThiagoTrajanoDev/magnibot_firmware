@@ -21,7 +21,7 @@ static hardware_result_t write_base(void *c, unsigned value) { (void)c; base_pul
 static hardware_result_t stop_base(void *c) { (void)c; return IO_OK; }
 static const pickup_plan_t plan = {
     .shoulder_floor_deg=90, .elbow_limit_deg=0, .wrist_flex_deg=81, .lift_delta_deg=20,
-    .approach_us_per_s=33, .approach_us_per_s2=60, .phase_timeout_ms=60000, .sensor_max_age_ms=200
+    .approach_us_per_s=39.6f, .approach_us_per_s2=60, .phase_timeout_ms=60000, .sensor_max_age_ms=200
 };
 static float angle(int gpio) {
     float value;
