@@ -89,7 +89,10 @@ def base_sem_calibracao(telemetria):
 class LeitorSerial:
     """Lê a telemetria da porta serial sem travar o desenho."""
 
-    def __init__(self, porta_serial):
+    def __init__(self, porta_serial, reabrir=None, registro=None):
+        self.registro = registro
+        self.reabrir = reabrir
+        self.proxima_tentativa = 0
         self.porta = porta_serial   # objeto da biblioteca pyserial (ou um falso, nos testes)
         self.sobra = ""             # pedaço de linha que ainda não terminou
         self.respostas = []
@@ -98,6 +101,8 @@ class LeitorSerial:
 
     def enviar(self, comando):
         """Envia um comando MB1 e devolve o ID que virá na resposta."""
+        if self.porta is None:
+            raise OSError("serial desconectada")
         identificador = self.proximo_id
         self.proximo_id = (identificador + 1) % (2 ** 32)
         prefixo = "" if self.sincronizada else "\n"
@@ -110,12 +115,30 @@ class LeitorSerial:
 
     def ler(self):
         """Devolve a lista de telemetrias que chegaram desde a última chamada."""
-        chegou = self.porta.read(self.porta.in_waiting or 0)   # só o que já está disponível
+        try:
+            if self.porta is None:
+                if self.reabrir is None or time.monotonic() < self.proxima_tentativa:
+                    raise OSError("aguardando reconexão")
+                self.proxima_tentativa = time.monotonic() + 1
+                self.porta = self.reabrir()
+            chegou = self.porta.read(self.porta.in_waiting or 0)
+        except OSError as erro:
+            if self.registro:
+                self.registro.write(json.dumps({"host_time": time.time(), "serial_error": str(erro)}) + "\n")
+            if self.porta is not None:
+                self.porta.close()
+            self.porta = None
+            self.sobra = ""
+            self.respostas.clear()
+            self.sincronizada = False
+            raise
         self.sobra += chegou.decode("utf-8", errors="ignore")
         *linhas, self.sobra = self.sobra.split("\n")           # a última parte pode estar incompleta
         resultado = []
         self.respostas.clear()
         for linha in linhas:
+            if self.registro:
+                self.registro.write(json.dumps({"host_time": time.time(), "serial_line": linha}, ensure_ascii=False) + "\n")
             mensagem = _mensagem_v1(linha)
             if mensagem is None:
                 continue
@@ -126,14 +149,21 @@ class LeitorSerial:
         return resultado
 
     def fechar(self):
-        self.porta.close()
+        if self.porta is not None:
+            self.porta.close()
 
 
-def abrir_serial(nome_da_porta):
+def abrir_serial(nome_da_porta, registro=None):
     """Abre a porta de verdade. A biblioteca só é carregada aqui, para o modo --simular não exigir pyserial."""
     import serial
     # timeout=0: ler() nunca espera; 115200 é a velocidade combinada no protocolo.
-    return LeitorSerial(serial.Serial(nome_da_porta, 115200, timeout=0, write_timeout=0.2))
+    def conectar():
+        porta = serial.Serial(port=None, baudrate=115200, timeout=0, write_timeout=0.2)
+        porta.dtr = porta.rts = False
+        porta.port = nome_da_porta
+        porta.open()
+        return porta
+    return LeitorSerial(conectar(), reabrir=conectar, registro=registro)
 
 
 # ---------------------------------------------------------------------------

@@ -33,7 +33,7 @@ def test_extrair_angulos():
     tel = interpretar_linha(LINHA_REAL)
     assert tel is not None
     assert extrair_angulos(tel) == POSE_IDLE_SERVO                              # base sem calibração fica em 0
-    assert base_sem_calibracao(tel)
+    assert not base_sem_calibracao(tel)
     sem_angulos = interpretar_linha(LINHA_SEM_ANGULOS)
     assert sem_angulos is not None and extrair_angulos(sem_angulos) is None
     assert extrair_angulos({"angles_deg": [1, 2, 3, 4, 5, 6]}) == [1, 2, 3, 4, 5, 6]
@@ -51,7 +51,7 @@ def test_calibracao():
     for ang in ([0, 90, 90, 90, 90, 90], [60, 55, 125, 90, 105, 150], [-45, 120, 70, 40, 130, 20]):
         assert np.allclose(servo_para_modelo(modelo_para_servo(ang)), ang)
     um_grau = servo_para_modelo([0, POSE_NEUTRA_SERVO[1] + 1] + POSE_NEUTRA_SERVO[2:])
-    assert abs(um_grau[1] - 91) < 1e-9                                         # 1 grau do servo = 1 grau no modelo
+    assert abs(um_grau[1] - 89) < 1e-9                                         # 1 grau do servo = 1 grau no modelo
 
 
 class PortaFalsa:
@@ -193,6 +193,65 @@ def test_botoes_com_resposta_serial():
         assert "Start: sem confirmação do ESP32" in retorno.get_text()
     finally:
         plt.close(g.fig)
+
+
+def test_reset_e_indicador():
+    import time
+    import matplotlib.pyplot as plt
+    from gemeo import Gemeo
+    from leitor import Simulador
+    fonte = Simulador()
+    g = Gemeo(fonte)
+    try:
+        g.uptime_ms = 5000
+        g.manual = True
+        g.pendentes["start"] = (123, 999999999)
+        tel = {"uptime_ms": 100, "state_code": 0, "distance_mm": 100,
+               "angles_deg": [0, 145, 55, 63, 81, 45]}
+        fonte.ler = lambda: [tel]
+        g.receber()
+        assert not g.manual and not g.pendentes
+        assert g.angulos_desenho == tel["angles_deg"]
+        g.desenhar()
+        assert "OBJETO NO ALCANCE" in g.txt_objeto.get_text()
+        assert "100 mm" in g.txt_objeto.get_text()
+        assert "SEM ALVO CONFIRMADO" in g.txt_alvo.get_text()
+        tel.update(target_valid=True, target_distance_mm=120, state_code=2)
+        g.desenhar()
+        assert "ALVO LOCALIZADO" in g.txt_alvo.get_text()
+        assert "Pronto para DESLOCAMENTO" in g.txt_alvo.get_text()
+        assert "120 mm" in g.txt_alvo.get_text()
+        tel["target_valid"] = False
+        g.desenhar()
+        assert "SEM ALVO CONFIRMADO" in g.txt_alvo.get_text()
+        g.ultima_msg = time.monotonic() - 3
+        g.desenhar()
+        assert "SEM LEITURA" in g.txt_objeto.get_text()
+        assert "ALVO SEM ATUALIZAÇÃO" in g.txt_alvo.get_text()
+    finally:
+        plt.close(g.fig)
+
+
+def test_base_estimativa_limitada():
+    from calibracao import base_em_graus
+    assert base_em_graus(0) == 0
+    assert base_em_graus(1000) == 45
+    assert base_em_graus(-750) == -45
+    assert base_em_graus(2000) == 45
+    assert base_em_graus(-2000) == -45
+
+
+def test_registro_serial():
+    import io
+    import json
+    registro = io.StringIO()
+    porta = PortaFalsa([(LINHA_REAL + "\n").encode()])
+    leitor = LeitorSerial(porta, registro=registro)
+    assert len(leitor.ler()) == 1
+    linha = json.loads(registro.getvalue())
+    assert linha["serial_line"] == LINHA_REAL
+    assert linha["host_time"] > 0
+    assert not porta.enviados
 
 
 if __name__ == "__main__":

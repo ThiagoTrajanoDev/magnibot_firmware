@@ -9,6 +9,7 @@ Debug:
     python gemeo.py --pivos                                 # pontos representando os pivos de rotacao de cada parte do modelo 
 """
 import argparse
+from pathlib import Path
 import time
 from typing import cast
 
@@ -19,6 +20,7 @@ from matplotlib.widgets import Button, TextBox
 from mpl_toolkits.mplot3d import Axes3D
 from mpl_toolkits.mplot3d.art3d import Line3D, Path3DCollection, Poly3DCollection
 
+from ambiente_idf import compilar_e_gravar
 from braco import calcular_pose
 from calibracao import POSE_IDLE_SERVO, POSE_NEUTRA_SERVO, servo_para_modelo
 from comandos import AJUDA, interpretar
@@ -30,7 +32,7 @@ from leitor import ESTADOS, LeitorSerial, Simulador, abrir_serial, base_sem_cali
 CORES = {0: "#2ecc71", 1: "#3b82f6", 2: "#d4a90a", 3: "#c026d3", 4: "#ef4444"}
 
 SUAVIZACAO = 0.3   # a cada quadro, o desenho anda 30% do caminho até o ângulo recebido
-CONTROLES = {"start": "Start", "estop": "Emergência"}
+CONTROLES = {"start": "Start", "estop": "Emergência", "confirm": "DESLOCAMENTO"}
 
 
 class Gemeo:
@@ -52,6 +54,7 @@ class Gemeo:
         self.pendentes = {}
         self.retorno_controle = {}
         self.erro_serial = False
+        self.uptime_ms = None
 
         self._montar_janela()
 
@@ -104,7 +107,12 @@ class Gemeo:
                 botao = Button(self.fig.add_axes((x, 0.95, 0.105, 0.036)), CONTROLES[comando], color=cor)
                 botao.on_clicked(lambda _evento, comando=comando: self.enviar_controle(comando))
                 self.botoes[comando] = botao
+            botao = Button(self.fig.add_axes((0.76, 0.895, 0.22, 0.036)), CONTROLES["confirm"])
+            botao.on_clicked(lambda _evento: self.enviar_controle("confirm"))
+            self.botoes["confirm"] = botao
             self.txt_controle = self.fig.text(0.76, 0.94, "", fontsize=8, va="top")
+        self.txt_alvo = self.fig.text(0.76, 0.18, "", fontsize=10, va="top", fontweight="bold")
+        self.txt_objeto = self.fig.text(0.76, 0.46, "", fontsize=10, va="top")
         self.txt_estado = self.fig.text(0.76, 0.86, "", fontsize=18, fontweight="bold")
         self.txt_info = self.fig.text(0.76, 0.84, "", fontsize=11, va="top", family="monospace")
         self.txt_aviso = self.fig.text(0.76, 0.54, "", fontsize=9, va="top", color="#7a4b00", wrap=True)
@@ -153,6 +161,17 @@ class Gemeo:
         if isinstance(self.fonte, LeitorSerial):
             self.atualizar_controles(self.fonte.respostas)
         for tel in telemetrias:
+            uptime = tel.get("uptime_ms")
+            reiniciou = (isinstance(uptime, (int, float)) and self.uptime_ms is not None
+                         and uptime < self.uptime_ms)
+            if isinstance(uptime, (int, float)):
+                self.uptime_ms = uptime
+            if reiniciou:
+                self.manual = False
+                self.pendentes.clear()
+                self.retorno_controle.clear()
+                self.resposta = "ESP32 reiniciado; seguindo telemetria."
+                self.angulos_desenho = extrair_angulos(tel) or list(POSE_IDLE_SERVO)
             self.telemetria = tel
             self.ultima_msg = time.monotonic()
             angulos = extrair_angulos(tel)
@@ -228,6 +247,29 @@ class Gemeo:
 
         # Texto do painel.
         self.txt_resposta.set_text(self.resposta)
+        recente = self.ultima_msg is not None and time.monotonic() - self.ultima_msg <= 2
+        tel_objeto = self.telemetria or {}
+        distancia_objeto = tel_objeto.get("distance_mm")
+        valida = (recente and not self.erro_serial
+                  and isinstance(distancia_objeto, (int, float))
+                  and not isinstance(distancia_objeto, bool) and 0 < distancia_objeto)
+        detectado = valida and distancia_objeto <= 155
+        texto = (f"{'OBJETO NO ALCANCE' if detectado else 'FORA DO ALCANCE'}\n"
+                 f"Distância: {distancia_objeto:g} mm") if valida else "SEM LEITURA VÁLIDA"
+        self.txt_objeto.set_text(texto)
+        self.txt_objeto.set_color("#16803b" if detectado else "#7a4b00")
+        alvo_salvo = (recente and not self.erro_serial
+                      and tel_objeto.get("target_valid") is True)
+        if alvo_salvo:
+            pronto = tel_objeto.get("state_code") == 2
+            texto_alvo = "ALVO LOCALIZADO\n" + ("Pronto para DESLOCAMENTO" if pronto else "Alvo salvo pelo ESP32")
+            distancia_alvo = tel_objeto.get("target_distance_mm")
+            if isinstance(distancia_alvo, (int, float)) and not isinstance(distancia_alvo, bool) and distancia_alvo > 0:
+                texto_alvo += f"\nDistância na detecção: {distancia_alvo:g} mm"
+        else:
+            texto_alvo = "SEM ALVO CONFIRMADO" if recente and not self.erro_serial else "ALVO SEM ATUALIZAÇÃO"
+        self.txt_alvo.set_text(texto_alvo)
+        self.txt_alvo.set_color("#16803b" if alvo_salvo else "#7a4b00")
         if self.txt_controle is not None:
             self.txt_controle.set_text("\n".join(
                 f"{CONTROLES[comando]}: {retorno}" for comando, retorno in self.retorno_controle.items()
@@ -258,13 +300,21 @@ class Gemeo:
         linhas = [f"distância: {'--' if distancia is None else str(distancia) + ' mm'}", "",
                   "graus do servo:"]
         linhas += [f"{n:<10}{v:6.1f}°" for n, v in zip(nomes, self.angulos_alvo)]
+        linhas += ["", f"Pega: {tel.get('pickup_status', '--')}",
+                   f"Falha: {tel.get('pickup_fault', '--')}",
+                   f"Sensor: {tel.get('distance_status', '--')}"]
         self.txt_info.set_text("\n".join(linhas))
         avisos = []
         if codigo == 4:
             falha = tel.get("pickup_fault")
             busca = tel.get("search_status")
             if falha and falha != "none":
-                avisos.append(f"Falha na pega: {falha}")
+                if falha == "sensor":
+                    avisos.append("Pega interrompida por leitura inválida/atrasada.\n"
+                                  "Falha registrada; a leitura pode já ter voltado.\n"
+                                  "Pega exige dados de até 200 ms.")
+                else:
+                    avisos.append(f"Falha na pega: {falha}")
             elif busca in {"sensor_fault", "no_object"}:
                 avisos.append(f"Busca interrompida: {busca}")
         if self.manual:
@@ -273,6 +323,8 @@ class Gemeo:
             avisos.append("A telemetria veio sem ângulos (angles_deg).\nBraço mostrado na posição neutra.")
         elif base_sem_calibracao(tel):
             avisos.append("Base sem calibração: desenhada em 0°.\nVer BASE_GRAUS_POR_S em calibracao.py.")
+        if not base_sem_calibracao(tel) and "base_drive_ms" in tel:
+            avisos.append("Base: ângulo estimado pelo tempo, limitado a ±45°.")
         if self.erro_serial:
             avisos.append("Falha de leitura da porta serial.")
         elif self.ultima_msg is not None and time.monotonic() - self.ultima_msg > 2:
@@ -296,7 +348,16 @@ def main():
     ap.add_argument("--comando", action="append", help="comando para o modelo na figura, ex.: \"garra 150\" (pode repetir)")
     ap.add_argument("--em", type=float, default=12.0, help="instante do ciclo simulado para a figura, em segundos")
     ap.add_argument("--pivos", action="store_true", help="mostra um ponto vermelho no pivô de cada junta (debug)")
+    ap.add_argument("--build", action="store_true", help="ativa ESP-IDF e compila antes de abrir")
+    ap.add_argument("--flash", action="store_true", help="compila e grava antes de abrir; servos devem estar desligados")
+    ap.add_argument("--idf-activate", help="script de ativação ESP-IDF; detectado automaticamente quando único")
+    ap.add_argument("--log", type=Path, help="arquivo JSONL de diagnóstico serial")
     args = ap.parse_args()
+    if args.flash and (not args.porta or args.simular or args.imagem):
+        ap.error("--flash exige --porta, sem --simular/--imagem")
+    firmware = Path(__file__).resolve().parents[1] / "firmware"
+    if args.build or args.flash:
+        compilar_e_gravar(firmware, args.porta if args.flash else None, args.idf_activate)
 
     if args.imagem:                              # modo figura: útil para o relatório
         gemeo = Gemeo(Simulador(), args.esqueleto, args.pivos)
@@ -314,10 +375,21 @@ def main():
         print("Figura salva em", args.imagem)
         return
 
+    registro = None
     if args.simular:
         fonte = Simulador()
     elif args.porta:
-        fonte = abrir_serial(args.porta)
+        destino = args.log or (Path(__file__).resolve().parents[2] / "magnibot_agent_configurations"
+                               / "docs/validation" / time.strftime("%Y-%m-%d-gemeo")
+                               / (time.strftime("serial-%H%M%S") + ".jsonl"))
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        registro = destino.open("a", encoding="utf-8", buffering=1)
+        print(f"Diagnóstico serial: {destino}", flush=True)
+        try:
+            fonte = abrir_serial(args.porta, registro=registro)
+        except OSError:
+            registro.close()
+            raise
     else:
         ap.error("informe --porta ou --simular")
 
@@ -327,6 +399,8 @@ def main():
         plt.show()
     finally:
         fonte.fechar()
+        if registro:
+            registro.close()
     return animacao
 
 

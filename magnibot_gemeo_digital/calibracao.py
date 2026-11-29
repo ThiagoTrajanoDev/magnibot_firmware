@@ -22,17 +22,17 @@ def _graus(pulso_us):
 #   CONFERIR NO BRAÇO com "ombro 140", "cotovelo 60" etc. e comparar com o gêmeo.
 # offset: correção em graus do modelo, aplicada depois do sinal. Ex.: +3.0 soma 3° ao desenho.
 CALIBRACAO = {
-    "ombro":      {"neutro": _graus(1916), "sinal": +1, "offset": -20.0},
-    "cotovelo":   {"neutro": _graus(939),  "sinal": -1, "offset": 0.0},
-    "punho_rot":  {"neutro": _graus(1205), "sinal": +1, "offset": 0.0},
-    "punho_flex": {"neutro": _graus(1400), "sinal": +1, "offset": 0.0},
+    "ombro":      {"neutro": 145.0, "sinal": -1, "offset": 0.0},
+    "cotovelo":   {"neutro": 55.0,  "sinal": +1, "offset": 90.0},
+    "punho_rot":  {"neutro": 63.0, "sinal": +1, "offset": 0.0},
+    "punho_flex": {"neutro": 81.0, "sinal": -1, "offset": 0.0},
     "garra":      {"neutro": 90.0,        "sinal": +1, "offset": 0.0},
 }
 
 # Base: servo de giro contínuo, sem encoder. O firmware só sabe por quanto tempo girou
-# ("base_drive_ms", positivo = pulso 1573). Para virar graus é preciso medir a velocidade:
-# gire a base por um tempo conhecido e meça o ângulo. None = sem medida (a base fica em 0).
-BASE_GRAUS_POR_S = None
+# ("base_drive_ms", positivo = pulso 1573). Conversão visual estimada para
+# a varredura atual, sem medição angular/encoder. None desativa a estimativa.
+BASE_GRAUS_POR_S = 45.0
 BASE_SINAL = +1        # -1 se o pulso 1573 gira a base no sentido contrário ao do modelo
 
 # Pose IDLE do firmware (idle_pose, em bench_servo.c), em graus do servo. A base fica em 0.
@@ -65,4 +65,6 @@ def base_em_graus(drive_ms):
     """Tempo de giro da base (ms, com sinal) -> graus, ou None se a base não foi calibrada."""
     if BASE_GRAUS_POR_S is None or not isinstance(drive_ms, (int, float)):
         return None
-    return BASE_SINAL * BASE_GRAUS_POR_S * drive_ms / 1000
+    # Aproximação visual: extremos do percurso atual (+1000/-750 ms) = +/-45°.
+    escala = 1000.0 if drive_ms >= 0 else 750.0
+    return max(-45.0, min(45.0, BASE_SINAL * BASE_GRAUS_POR_S * drive_ms / escala))
