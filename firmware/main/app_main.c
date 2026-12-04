@@ -125,47 +125,7 @@ static bool joints_settled(void) {
 }
 #endif
 
-#if CONFIG_MAGNIBOT_TOF_DIAGNOSTIC
-static void distance_diagnostic(void) {
-    for (;;) {
-        sensor_driver_t driver;
-        esp_err_t result = tof_vl53l0x_init(&driver);
-        if (result != ESP_OK) {
-            printf("{\"type\":\"telemetry\",\"state\":\"DIAGNOSTIC\",\"distance_active\":true,"
-                   "\"distance_mm\":null,\"distance_status\":\"init_failed\"}\n");
-            vTaskDelay(pdMS_TO_TICKS(3000));
-            continue;
-        }
-        sensor_data_t data;
-        sensor_interface_t acquisition = {0};
-        if (!sensor_interface_init(&acquisition, &data, &driver, NULL, 100, 200, 500)) return;
-        int64_t next_output = 0;
-        for (;;) {
-            int64_t now = esp_timer_get_time() / 1000;
-            sensor_interface_poll(&acquisition, now);
-            hardware_result_t io = acquisition.distance.last_result;
-            if (io == IO_FAULT || io == IO_TIMEOUT) break;
-            if (now >= next_output) {
-                sensor_status_t status = sensor_sample_check(&data.distance_mm, now, 500, SENSOR_HARDWARE);
-                char mm[24] = "null";
-                if (status == SENSOR_FRESH) snprintf(mm, sizeof(mm), "%.0f", (double)data.distance_mm.value);
-                printf("{\"type\":\"telemetry\",\"state\":\"DIAGNOSTIC\",\"distance_active\":true,"
-                       "\"distance_mm\":%s,\"distance_status\":\"%s\"}\n", mm, sensor_status_name(status));
-                next_output = now + 500;
-            }
-            vTaskDelay(pdMS_TO_TICKS(10));
-        }
-        sensor_interface_stop(&acquisition);
-        vTaskDelay(pdMS_TO_TICKS(3000));
-    }
-}
-#endif
-
 void app_main(void) {
-#if CONFIG_MAGNIBOT_TOF_DIAGNOSTIC
-    distance_diagnostic();
-    return;
-#endif
     robot_state_t state = ROBOT_IDLE;
     bool runtime_ok;
 #if CONFIG_MAGNIBOT_TOF

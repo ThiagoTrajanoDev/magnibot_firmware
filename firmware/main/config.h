@@ -17,8 +17,7 @@
 // ======================================
 // MAPA DE PINOS (doc/diagramas.md, esquematico v4)
 // ======================================
-// Pinagem do esquematico. A ligacao fisica ainda nao foi validada com este firmware:
-// o teste anterior do Start usou o GPIO15 antigo (hoje base); so o LED onboard e o mesmo.
+// Pinagem operacional; Start no GPIO7 e fim de curso adiado.
 
 // Servos (PWM). A base (MG996R) e tratada como giro continuo: o comando de
 // servo de bancada <GPIO> <GRAUS> a recusa (ver gpio_policy).

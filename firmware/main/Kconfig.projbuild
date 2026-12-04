@@ -1,4 +1,4 @@
-menu "MagniBot bancada"
+menu "MagniBot"
 config MAGNIBOT_ESTOP_GPIO
     int "GPIO de emergencia validado (-1 = nao conectado)"
     range -1 48
@@ -11,10 +11,10 @@ config MAGNIBOT_ESTOP_GPIO
         de potencia.
 
 config MAGNIBOT_BENCH_SERVO
-    bool "Habilitar comandos de servo de bancada (<GPIO> <GRAUS>)"
+    bool "Habilitar controle dos servos posicionais"
     default n
     help
-        Permite mover servos de 180 graus soltos na bancada pelo terminal serial,
+        Habilita poses, trajetorias e comandos dos servos posicionais,
         com o comando "<GPIO> <GRAUS>". So habilite com o servo fixado, alimentacao
         externa com terra comum e meio de cortar a alimentacao. O servo da base
         (giro continuo) e recusado. A emergencia para os pulsos de PWM mas nao e
@@ -45,10 +45,6 @@ config MAGNIBOT_PICKUP
         Apos confirmar o alvo, aproxima ate 60 mm com leituras hardware validas,
         fecha garra, eleva o ombro, retorna a base e abre a garra.
         Exige validar os limites do plano na montagem atual antes de habilitar.
-config MAGNIBOT_TOF_DIAGNOSTIC
-    bool "Repetir diagnostico VL53L0X sem PWM"
-    depends on MAGNIBOT_TOF && !MAGNIBOT_BENCH_SERVO
-    default n
 config MAGNIBOT_UART_COMMANDS
     bool "Receber comandos pela UART do console"
     depends on ESP_CONSOLE_UART
@@ -58,7 +54,7 @@ config MAGNIBOT_UART_COMMANDS
         (GPIOs 43/44 no ESP32-S3). Para o conector USB nativo/JTAG, mantenha
         desabilitado e habilite o console USB Serial/JTAG primario ou secundario.
 config MAGNIBOT_SHOULDER_MIN_US
-    int "Ombro: menor pulso permitido na bancada (us)"
+    int "Ombro: menor pulso permitido (us)"
     depends on MAGNIBOT_BENCH_SERVO
     range 500 1915
     default 500
@@ -66,7 +62,7 @@ config MAGNIBOT_SHOULDER_MIN_US
         Limite inferior de calibracao. Use o valor conferido na montagem atual.
 
 config MAGNIBOT_SHOULDER_MAX_US
-    int "Ombro: maior pulso permitido na bancada (us)"
+    int "Ombro: maior pulso permitido (us)"
     depends on MAGNIBOT_BENCH_SERVO
     range 1917 2500
     default 2500
