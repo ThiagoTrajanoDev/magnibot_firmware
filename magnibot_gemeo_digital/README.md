@@ -2,7 +2,7 @@
 
 Programa de computador que desenha o braço em 3D e mostra o estado, a distância e os
 ângulos, usando a telemetria que o ESP32-S3 já envia pela USB
-(protocolo MB1, em `magnibot_agent_configurations/docs/serial-protocol.md`).
+(protocolo MB1: comandos identificados e telemetria JSON).
 
 No modo real, os botões **Start** e **Emergência** enviam os comandos MB1
 `start` e `estop`. A interface mostra se o ESP32 aceitou, recusou ou deixou

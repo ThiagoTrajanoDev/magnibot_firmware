@@ -9,6 +9,7 @@ Debug:
     python gemeo.py --pivos                                 # pontos representando os pivos de rotacao de cada parte do modelo 
 """
 import argparse
+import os
 from pathlib import Path
 import time
 from typing import cast
@@ -379,8 +380,8 @@ def main():
     if args.simular:
         fonte = Simulador()
     elif args.porta:
-        destino = args.log or (Path(__file__).resolve().parents[2] / "magnibot_agent_configurations"
-                               / "docs/validation" / time.strftime("%Y-%m-%d-gemeo")
+        destino = args.log or (Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+                               / "magnibot" / time.strftime("%Y-%m-%d-gemeo")
                                / (time.strftime("serial-%H%M%S") + ".jsonl"))
         destino.parent.mkdir(parents=True, exist_ok=True)
         registro = destino.open("a", encoding="utf-8", buffering=1)

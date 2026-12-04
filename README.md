@@ -59,7 +59,8 @@ A interface recebe referências comandadas, não posições físicas medidas. A 
 é uma estimativa visual limitada a ±45°. Simulação não equivale a teste físico.
 
 O caminho do diagnóstico serial é mostrado no terminal. Por padrão, as capturas
-ficam no repositório irmão `magnibot_agent_configurations/docs/validation/`.
+ficam em `$XDG_STATE_HOME/magnibot/` ou, quando essa variável não está definida,
+em `~/.local/state/magnibot/`, organizadas por data.
 Use `--log /caminho/diagnostico.jsonl` para escolher outro arquivo.
 
 ## Equipe
